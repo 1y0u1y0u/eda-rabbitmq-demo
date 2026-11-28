@@ -5,7 +5,7 @@
 ## 開始前
 
 - 從專案根目錄執行下列 PowerShell 指令。請先啟動 Docker Desktop，並使用同一台電腦上的 RabbitMQ、操作頁與各業務服務。
-- GitHub 核對基準為 `main`（`3440247`）、`feat/c-order-inventory`（`80d886c`）、`feature/payment-notification-d`（`49e4282`）及 `feature/rabbitmq-b`（`03d4c36`）。正式整合前先確認 C、D 的變更已進入你手上的測試版本。A、B 已有內容可在倉庫查閱。
+- 請使用包含 C 訂單與庫存及 D 付款與通知的整合版本。本次本機驗收以 main `d3b771b`、C `f8d58b9`、D `49e4282`、B 文件 `03d4c36` 與 E `e07e546` 的組合執行。E 分支單獨使用時，需要先取得 C 與 D 的程式。
 - 操作頁新增 Flask 依賴，由 E 的安裝步驟補上。RabbitMQ 與其他組員的 Python 依賴沿用 `requirements.txt`。
 
 ## 安裝與啟動
@@ -65,7 +65,6 @@ C、D 的程式已放入同一份測試副本時，可再執行 `python -m unitt
 
 - [整合測試與紀錄表](docs/integration_test.md)
 - [現場展示與錄影腳本](docs/demo_script.md)
-- Analytics 是第二階段展示。B 加入 `QUEUES["analytics"]`、`analytics.order-created`、Binding 與對應 DLQ 後，重跑拓樸初始化，再執行 `.\.venv\Scripts\python.exe -m services.analytics_service`。該服務統計有綁定後收到的訂單事件金額，包含付款尚未完成或遭拒的訂單事件。
 
 ## 分工
 
@@ -75,19 +74,8 @@ C、D 的程式已放入同一份測試副本時，可再執行 `python -m unitt
 | B | RabbitMQ、共用傳遞層與傳遞測試 |
 | C | 訂單、事件驗證與庫存 |
 | D | 付款、通知與處理紀錄 |
-| E | 操作頁、整合測試、成果展示與第二階段 Analytics 接收端 |
+| E | 操作頁、整合測試與成果展示 |
 
 驗收及展示請保留事件 ID 和必要截圖。Git 提交時依分工選檔，排除本機 `.env`、`.venv`、`runtime/` 與測試後的庫存資料。
 
-## 組員 E 提交
-
-在自己的 `feature/integration-e` 分支使用此包的專案相對路徑。若分支已存在，切換至既有分支即可。複製前先檢查同名檔，已有內容請先比對。正式整合最好等 C、D 的 PR 合併，或與組員確認獨立驗收副本使用哪些提交。
-
-```powershell
-git status --short
-git add -- app.py README.md docs/integration_test.md docs/demo_script.md services/analytics_service.py tests/test_member_e.py tests/test_e_integration.py
-git diff --cached --name-only
-git diff --cached --check
-```
-
-`report/member_e_report.docx` 和 `report/member_e_slides.pptx` 供整併到小組的期末報告和簡報。PR 說明可附自動測試結果、正式整合待驗收項目，以及 Analytics 需要 B 配置的拓樸。
+期末報告與簡報的 E 章節位於 `report/member_e_report.docx` 和 `report/member_e_slides.pptx`。
