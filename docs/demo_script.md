@@ -23,3 +23,10 @@
 - 截圖與錄影避免露出 .env、帳密、瀏覽器無關分頁。本次輸入使用測試商品。
 
 彩排時先用操作頁送一筆有效訂單，確認三個服務可用同一事件編號查核。若現場環境故障，使用 [整合測試紀錄](integration_test.md) 與已保存的 Actions 結果說明。
+
+
+## 第一階段交付前確認
+
+- 整合使用 C 的 [PR #5](https://github.com/1y0u1y0u/eda-rabbitmq-demo/pull/5)（含 `f8d58b9` 庫存不足 ACK 修正）與已合併的 D [PR #6](https://github.com/1y0u1y0u/eda-rabbitmq-demo/pull/6)。從共同版本彩排，記錄 `git rev-parse HEAD` 以及這場展示的事件 ID 和 Queue 前後值。
+- [正常訂單、通知恢復與付款驗收](https://github.com/1y0u1y0u/eda-rabbitmq-demo/actions/runs/46157421987)和[庫存拒絕、ACK 與重送驗收](https://github.com/1y0u1y0u/eda-rabbitmq-demo/actions/runs/46166401618)已使用真實 RabbitMQ 通過。彩排結果與證據連結補到[整合測試紀錄](integration_test.md)。
+- 本場展示使用訂單、庫存、付款及通知。以同步案例說明直接呼叫依賴，再用通知離線與恢復的前後畫面驗證 EDA 的效果。收尾時交代系統仍依賴 Broker、事件契約與路由。
