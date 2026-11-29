@@ -78,4 +78,4 @@ C、D 的程式已放入同一份測試副本時，可再執行 `python -m unitt
 
 驗收及展示請保留事件 ID 和必要截圖。Git 提交時依分工選檔，排除本機 `.env`、`.venv`、`runtime/` 與測試後的庫存資料。
 
-期末報告與簡報的 E 章節位於 `report/member_e_report.docx` 和 `report/member_e_slides.pptx`。
+組員 E 的書面報告章節見 [`report/member_e_report.docx`](report/member_e_report.docx)。期末簡報由全組共同製作。
