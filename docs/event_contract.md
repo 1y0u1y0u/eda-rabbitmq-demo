@@ -1,24 +1,31 @@
 # OrderCreated 事件與模組介面契約
 
-更新日期：2026-11-25。共同維護：B／C；C 的訂單回傳介面需 E 配合，Consumer 與紀錄格式需 D／E 配合。
+更新日期：2026-11-29。共同維護：B／C；C 的訂單回傳介面需 E 配合，Consumer 與紀錄格式需 D／E 配合。
 
-**狀態：第一版協作契約草案。**既有事件核心格式與 B 已實作的傳遞介面依現有規格沿用；第 4 節細部驗證提案、第 6 節訂單回傳提案、第 8 節初始商品與第 10 節確認清單尚待相關組員確認，不得當成 C 已同意或程式已完成。
+**狀態：OrderCreated v1 事件格式由 B 定稿，供 C 實作、D 相容性核對及 E 驗收。**第 2～4 節為本次固定的傳遞命名、必要欄位、資料型態及驗證規則；沿用原草案的事件格式，將驗證細節明確化，不因現有程式驗證較寬鬆而放寬契約。既有庫存不足保存業務拒絕結果後 ACK 的規則維持不變。
+
+「B 定稿」表示 B 發布本次實作基準，不代表 C／D／E 已逐項審查或全部測試通過。第 6 節 create_order 輸入／回傳介面與發布例外分類、第 8 節商品與執行狀態細節仍需相關組員確認，詳見第 10 節。事件 JSON 格式與 Python 函式回傳 dict 是兩個不同介面，不可混為一談。
 
 ## 1. 核對範圍與責任
 
-核對儲存庫提交：[`6ab20e977d07daeaf4a6274754ccb9c919e55333`](https://github.com/1y0u1y0u/eda-rabbitmq-demo/commit/6ab20e977d07daeaf4a6274754ccb9c919e55333)。搭配 [project_spec.docx](project_spec.docx)、[team_handoff.md](team_handoff.md)、[rabbitmq_setup.md](rabbitmq_setup.md)。
+本次文件來源：B 分支 `feature/rabbitmq-b`、PR #3、提交 [03d4c36](https://github.com/1y0u1y0u/eda-rabbitmq-demo/commit/03d4c36d4219b492a71e0880a450cb98a6fa3f53)。此處是修改前來源 SHA；更新文件後，請在 PR 留言提供新的提交 SHA。
+
+本次程式核對版本：C [f8d58b9](https://github.com/1y0u1y0u/eda-rabbitmq-demo/commit/f8d58b9067d9bb20dc233f705c70e6384db0c43e)、E [3dace33](https://github.com/1y0u1y0u/eda-rabbitmq-demo/commit/3dace3347892cd78718cce2476b2e6d5d03545ff)、main `d3b771b`（已包含 D 的 PR #6）。這些分支不代表已全部合併至 main。
+
+搭配 [project_spec.docx](project_spec.docx)、[team_handoff.md](team_handoff.md)、[rabbitmq_setup.md](rabbitmq_setup.md)。較早文件若仍把第 4 節列為待確認，請以本次第 2～4 節作為事件格式基準；其他介面不得藉此視為已定稿。
 
 | 項目 | 現況與責任 |
 |---|---|
-| common/config.py、common/messaging.py | B 已實作；名稱、參數及目前行為見第 2、5 節 |
-| scripts/publish_sample.py | 已提供 OrderCreated 範例；不是正式訂單建立服務 |
-| services/__init__.py | 已存在，不需重建 |
-| common/event_schema.py、schemas/order_created.example.json | C 主責新增，B 核對傳遞端相容性；核對提交中尚未存在 |
-| services/order_service.py、services/inventory_service.py、data/products.json | C 主責；核對提交中尚未存在 |
-| services/payment_service.py、services/notification_service.py | D 主責；核對提交中尚未存在 |
-| services/analytics_service.py | E 第二階段規劃，須確認承接，B 先擴充拓樸 |
+| common/config.py、common/messaging.py | B 已實作；名稱、參數及目前行為見第 2、5 節，本次不修改程式 |
+| scripts/publish_sample.py | B 的有效事件範例；C 的驗證器須維持相容性 |
+| common/event_schema.py | C 第一版已存在；C 依第 4 節補強驗證，D／E 重跑相容性測試 |
+| schemas/order_created.example.json | C 第二階段新增，依第 3 節合法範例及第 4 節規則 |
+| services/order_service.py、services/inventory_service.py、data/products.json | C 第一版已存在；f8d58b9 修正庫存不足保存拒絕與去重紀錄後正常返回 |
+| services/payment_service.py、services/notification_service.py | D 主責，PR #6 已合併至 main；共用驗證規則更新後仍須重跑測試 |
+| app.py、整合驗收 | E 主責；E 自行負責操作頁出單、三服務重送與最終整合驗收 |
+| services/analytics_service.py | 暫緩；B／E 視簡報展示需求再決定是否啟用，目前不新增 Analytics Queue |
 
-本文件補足開發依據，未修改程式，也未重新執行整合測試。原分工與正式檔名不變；規格與程式不一致時應列出差異，不把規劃誤稱已實作。
+本次只更新文件；未修改程式，也未由文件維護者重新執行整合測試。E 的驗收紀錄與本次待執行項目分開記錄，避免將舊版本結果當成第二階段驗收完成。
 
 ## 2. 傳遞命名與路由
 
@@ -42,7 +49,7 @@
 
 三個主 Queue 都以 order.created 綁定；同一事件各有一份，各服務獨立處理。同一 Queue 內的多個 Consumer 會競爭訊息，不是每個都收到一份。各主 Queue 的死信 routing key 為該主 Queue 名稱，路由到自己的 DLQ。
 
-Analytics 的 analytics.order-created 尚未加入目前 QUEUES 名單；需 B 新增 Queue、Binding、DLQ 與設定後才接入。新綁定只接收之後路由進來的事件，不自動補收歷史事件。
+Analytics 暫緩，視簡報展示需求再決定是否實作。目前只使用上表三組主 Queue／DLQ，不要求 B 先新增 analytics.order-created。未來若啟用，先確認接收端與統計範圍，再由 B 擴充 Queue、Binding、DLQ；新綁定不自動補收歷史事件。
 
 ## 3. 第一版事件核心格式
 
@@ -71,21 +78,21 @@ Analytics 的 analytics.order-created 尚未加入目前 QUEUES 名單；需 B �
 |---|---|---|
 | event_id | string | 非空白、每個新事件唯一；重送同一事件保留原值 |
 | event_type | string | 固定 OrderCreated |
-| event_version | integer | 第一版為 1 |
+| event_version | integer | 嚴格限定整數 1；拒絕字串 "1"、浮點數 1.0、布林值 true |
 | occurred_at | string | ISO 8601、含時區，表示事件建立時間 |
 | producer | string | 正式發布者為 order_service |
-| correlation_id | string | 第一版串聯同一訂單，沿用 sample 的 order_id 值 |
+| correlation_id | string | 必須等於 data.order_id，讀取 JSON 本體欄位 |
 | data | object | 訂單資料容器 |
 | data.order_id | string | 非空白訂單識別碼 |
 | data.product_id | string | 非空白商品識別碼 |
-| data.quantity | integer | 大於 0 |
-| data.unit_price | string | 非負十進位金額字串 |
-| data.total_amount | string | 十進位金額字串，等於單價乘數量 |
-| data.currency | string | 第一版沿用 TWD |
+| data.quantity | integer | 大於 0；拒絕 bool、浮點數及數字字串 |
+| data.unit_price | string | 非負、固定兩位小數的十進位字串，例如 "500.00" |
+| data.total_amount | string | 非負、固定兩位小數字串，以 Decimal 驗證等於單價乘數量 |
+| data.currency | string | 固定 TWD |
 
 第一版是一筆事件含一項商品及數量，未規劃購物車 items 陣列、付款完成事件或跨服務交易流程。C 若需擴充，先與 B、D、E 協調，不在自己的分支直接改掉全組依賴的格式。
 
-現有 sample 的 ID 採 ORD-/EVT- 加 uuid4().hex；建議正式服務沿用，但不要把前綴或固定字數當成既有傳遞層已強制驗證的條件。重送應保留原 event_id、order_id、occurred_at 及原業務資料；修正內容的事件如何重送需另行協調，不能偷偷改內容卻沿用已處理的 ID。
+現有 sample 與 C 第一版的 ID 前綴、長度不同。本版只要求識別碼非空白、無頭尾空白，以及新事件／訂單產生新的唯一識別碼；不強制 ORD-/EVT- 前綴、UUID 格式或固定字數。event_id 識別事件，order_id 識別訂單，correlation_id 在 v1 等於 order_id；不要求 event_id 等於 order_id。單筆格式驗證無法證明跨事件唯一性，唯一性由發布端產生機制與服務端去重共同維護。重送應保留原 event_id、order_id、occurred_at 及原業務資料；修正內容的事件如何重送需另行協調，不能偷偷改內容卻沿用已處理的 ID。
 
 ## 4. C 的驗證模組
 
@@ -97,27 +104,51 @@ validate_order_created(event)
 
 位置：common/event_schema.py。有效事件正常回傳 None；無效事件拋出 ValueError，訊息指出欄位路徑與原因，例如 `data.quantity must be a positive integer`。不得用回傳 False 代表驗證失敗，否則 Consumer 外層會當作正常完成並 ACK。
 
-此函式為 C 待實作介面，並非目前已存在。建議作為純資料驗證：不連 RabbitMQ、不扣庫存、不付款、不查可變動的庫存餘額，也不默默修改原事件。
+此函式的 C 第一版已存在；第二階段須依下列定稿規則補強。它是純資料驗證：不連 RabbitMQ、不扣庫存、不付款、不查可變動的庫存餘額，也不默默修改原事件。
 
 正式發布前由 C 呼叫；正式 Consumer 在 handler 中呼叫相同驗證函式，再進行業務。B 的共用 consume_events 只解析 JSON object，不自動執行完整 schema 驗證。
 
-### 4.2 細部規則提案，待 C／B 確認
+### 4.2 v1 驗證規則（本次 B 定稿）
 
-核心型態與必要欄位沿用第 3 節；以下補足容易讓不同 AI 寫出不同結果的細節，確認後再固定驗收：
+第 3 節表格中的所有欄位均為必填，不能缺漏或以 null 取代。JSON 解碼後 event 與 data 均須為物件。
 
-| 細節 | 建議採用的第一版規則 |
+| 細節 | 必須遵守的第一版規則 |
 |---|---|
-| 整數判斷 | quantity 與 event_version 不接受 bool；quantity 不接受字串 "2" 或 2.0 |
-| 必要字串 | 空字串、全空白拒絕；ID 不含頭尾空白，不靜默修剪後當成同一 ID |
-| 金額輸出 | 固定非負、兩位小數，不接受科學記號、NaN、Infinity、逗號或貨幣符號；例如 "500.00" |
-| 金額計算 | 以 Decimal 計算和比對 total_amount，不先轉 float；超過兩位小數的輸入先拒絕，不自行決定四捨五入 |
-| 時間 | 可解析且有時區；sample 用 +08:00。可接受其他明確時區，不因顯示時區不同拒絕有效時間 |
-| 版本 | 不支援的 event_version 拒絕；v1 不自動猜測 v2 格式 |
-| producer／currency | 正式 v1 固定 order_service／TWD；DLQ 注入工具的 dlq_test 不屬正常事件 |
-| correlation_id | v1 等於 data.order_id；若將來要跨多事件追蹤，再討論擴充 |
-| 額外欄位 | 建議保留並忽略未知欄位，但必填欄位與既有語意不可改；不得讓額外欄位啟動未約定業務 |
+| event_version | 嚴格限定整數 1；Python 應同時檢查 `type(value) is int` 與 `value == 1`，不能只比較數值相等 |
+| quantity | 嚴格正整數；Python `type(value) is int and value > 0`。不接受 true、false、2.0 或 "2" |
+| 必要字串 | 必須為 string；空字串、全空白拒絕。event_id、correlation_id、order_id、product_id 不得有頭尾空白；驗證器不靜默修剪 |
+| 固定字串 | event_type 為 OrderCreated、producer 為 order_service、currency 為 TWD；區分大小寫 |
+| 金額型態與字面格式 | unit_price、total_amount 必須是 string，完整匹配 ASCII 數字規則 `[0-9]+\.[0-9]{2}`（使用 fullmatch）。允許 "0.00" 與 "500.00"；不接受正負號、空白、逗號、貨幣符號、科學記號、NaN、Infinity |
+| 金額計算 | 先通過字串格式檢查，再用 Decimal 計算／比較；total_amount 必須等於 unit_price × quantity。不先轉 float，不在驗證器中四捨五入 |
+| occurred_at | 可解析且含有效日期／時間與明確時區的 ISO 8601 字串；接受 Z 或明確的 ±HH:MM 時區及可選小數秒，例如 2026-11-29T10:00:00+08:00、2026-11-29T02:00:00Z。拒絕無時區、只有日期或無效日期；不限定只能 +08:00 |
+| correlation_id | 必須與 data.order_id 完全相等；不得用 event_id 取代 |
+| 額外欄位 | 頂層與 data 中的未知欄位可保留並忽略，不拒絕或刪除；必填欄位、既有語意不變，未知欄位不得啟動未約定業務 |
+| 成功與失敗 | 成功返回 None；任何格式驗證失敗均拋 ValueError，訊息指出欄位與原因。不得以 False 代表失敗 |
 
-這些規則不是全部都已由 B 程式保證。schemas/order_created.example.json 由 C 按確認後規則建立，至少包含可與現有 sample 相容的 P001 範例。
+`event_version` 的要求以 Python JSON 解碼後型態判斷。即使其他驗證工具將數值 1.0 視為整數，本專案仍須拒絕 JSON 浮點數 1.0 與 1e0；C 的測試須覆蓋此差異。
+
+以下是事件內容的驗證案例，不是操作頁輸入規則：
+
+| 欄位 | 合法例 | 非法例 |
+|---|---|---|
+| event_version | 1 | "1"、1.0、true、2、null |
+| data.quantity | 2 | 0、-1、2.0、"2"、true |
+| data.unit_price | "500.00"、"0.00" | 500、500.0、"500"、"500.0"、"500.001"、"5e2"、"-1.00"、"NaN" |
+| data.total_amount（單價 "500.00"、數量 2） | "1000.00" | "999.99"、1000、"1000.0" |
+| correlation_id（order_id 為 "ORD123"） | "ORD123" | "EVT123"、"ORD124"、" ORD123" |
+| occurred_at | "2026-11-29T10:00:00+08:00" | "2026-11-29T10:00:00"、"not-a-date" |
+
+### 4.3 格式定稿與既有程式的差異
+
+C `f8d58b9` 的第一版驗證器尚未完整限制版本型態、金額字串與兩位小數、時間、producer、correlation_id 關係及 ID 頭尾空白。這些是 C 第二階段要補齊的驗證，不是將契約放寬以配合現有程式。
+
+C 的 Order Service 已產生整數 event_version=1、兩位小數金額字串及 correlation_id=order_id；請維持這些輸出。schemas/order_created.example.json 由 C 新增，可採第 3 節範例並通過上述驗證。固定範例 ID 只供文件與隔離測試，每筆新訂單不得重複使用。
+
+本次不改 B 的 common/messaging.py；完整 schema 驗證由 C 的共用驗證器負責，正式發布端與各服務 handler 應呼叫它。D／E 的既有測試資料也必須符合定稿格式，不可為了讓舊測資通過而放寬驗證。
+
+### 4.4 與操作頁輸入的界線（仍待 C／E 確認）
+
+事件內一律使用兩位小數字串；操作頁的單價輸入是否允許 "500" 或 "500.0"，以及 create_order 如何正規化，屬第 6 節介面議題。本次建議：允許這類十進位文字輸入正規化為 "500.00"，超過兩位小數的輸入直接拒絕，不自動四捨五入。C 現有程式會四捨五入，此差異須 C／E 明確決議；在確認前，不宣稱輸入介面或相關測試已定稿。
 
 ## 5. B 已實作的共用傳遞介面
 
@@ -171,7 +202,13 @@ queue_name 必須是 QUEUES 中的主 Queue 值，不是 "inventory" 短名稱�
 
 目前使用 classic Queue 的 DLX 設定，不宣稱所有故障條件下死信轉送都絕不遺失；需在既定測試環境核對 DLQ 實際內容。
 
-## 6. C 對 E 的訂單建立介面提案
+## 6. C 對 E 的訂單建立介面（仍待確認）
+
+### 6.0 現有實作與原提案的差異
+
+截至本次核對，C 與 E 已使用 confirmed／failed／unknown；原草案使用 confirmed／not_published／unknown，且建議 message 欄位，而目前成功回傳沒有 message、錯誤時使用 error。這是函式回傳介面，並非 OrderCreated 事件欄位。下列原提案仍保留為討論依據，**尚未要求 C 或 E 直接改成原提案，也未把目前實作逕自認定為最終規格**。
+
+建議 C／E 優先保留已整合的狀態名稱，另與 B 核對例外分類與顯示語意，再一次更新此節。特別是 failed 不得被解讀成「所有 Queue 都一定沒收到、可直接建立新 ID 重送」；Publisher NACK 也不能一概證明完全沒有投遞。無法可靠判定投遞結果時採 unknown，不自動重新下單。
 
 ### 6.1 函式名稱維持原規劃
 
@@ -216,6 +253,10 @@ C 需與 B／E 確認如何在 runtime/ 保存待發布事件及狀態、如何�
 
 ## 7. Consumer 業務、去重與紀錄
 
+**庫存不足 ACK 規則沿用原契約，沒有改成 NACK。**C f8d58b9 已將拒絕結果與 event_id 去重狀態保存後正常返回，交由共用 Consumer ACK；保存失敗仍拋例外，不得吞掉錯誤返回成功。
+
+C 第二階段規劃把可變庫存、拒絕／成功結果與去重狀態移至 runtime/。data/products.json 保留種子資料；runtime 只在首次缺少狀態時初始化，正常重啟保留目前庫存與去重結果。實際檔名、初始化、既有狀態搬移及重置方式仍待 C 提供，並由 E 驗收。不能只把狀態拆成多個獨立檔案而破壞一致性。
+
 - Inventory、Payment、Notification 各自驗證並保存 event_id 的處理狀態。不能全組共用一個「已處理」旗標，否則一個服務做完會讓其他服務跳過。
 - 建議使用 SQLite，將本服務狀態更新與完成標記放在同一個交易，提交成功才返回。若多個相同服務實例共用資料庫，需有唯一鍵／交易保護，不能只做查詢再寫入而沒有競爭控制。
 - 重複事件只跳過已確認完成的本服務結果；不能先標記成功、再扣庫存或寫業務資料。
@@ -244,37 +285,51 @@ C 需明確定義：
 
 ## 9. C 實作後的整合驗收
 
-以下為待執行清單，沒有預填「通過」。C 先提供函式、入口及初始化方式，B 驗證傳遞相容性，D／E 配合業務紀錄及整合。
+### 9.1 已有紀錄的範圍
+
+[E 的 integration_test.md（3dace33）](https://github.com/1y0u1y0u/eda-rabbitmq-demo/blob/3dace3347892cd78718cce2476b2e6d5d03545ff/docs/integration_test.md) 記錄：使用 C f8d58b9 等版本的整合副本，19 項 unittest 通過；實際 RabbitMQ 測試中庫存不足保持庫存、ACK、DLQ 為空，補貨後原事件重送仍去重。這是 E 提供的測試紀錄，文件維護者本次未重跑；不代表 C 第二階段補強已驗收。
+
+### 9.2 第二階段重跑清單
+
+E 自行負責操作頁出單、三服務重送與最終整合驗收。C 提供新的提交 SHA、模組入口、初始化／重置方式與單元測試結果；B 核對傳遞相容性與契約，D 配合其服務及測試資料。
+
+以下為第二階段待執行清單，沒有預填「通過」：
 
 | 測試 | 應驗證的結果 |
 |---|---|
 | 現有 sample 相容性 | validate_order_created 接受 build_sample_event() 產生的有效事件；金額與時間規則一致 |
-| 無效輸入 | quantity=0／負數、缺少必要欄位被拒絕；若採細則，bool、浮點數量、非法金額／時區也被拒絕 |
+| 無效事件 | 必須覆蓋第 4 節：缺欄位／null、版本 true／1.0／字串、非正整數數量、非字串／非兩位金額、錯誤 producer、無時區、correlation_id 不相等；驗證失敗拋 ValueError |
 | 金額一致性 | Decimal 計算正確；total_amount 與單價乘數量不符時拒絕 |
-| 正常建立訂單 | 同一事件送到三個服務；發布回傳 confirmed 只表示發布狀態 |
+| 正常建立訂單 | E 透過操作頁出單，同一 event_id 送到庫存、付款、通知三個服務；confirmed 只表示發布狀態 |
 | 發布異常 | 模擬無法路由／連線失效等情況；確認不把所有例外標成 not_published，也不產生新的 ID 自動重送 |
-| 庫存與去重 | 按確認的初始資料扣一次；原事件重送、服務重啟後仍不重複扣除 |
-| 業務失敗 | 庫存不足或模擬付款拒絕保存結果並 ACK，不無限重排 |
+| 庫存與去重 | 按確認的初始資料扣一次；原事件重送、服務重啟後仍不重複扣除；E 驗證三服務各自去重 |
+| 業務失敗 | 庫存不足或模擬付款拒絕保存結果並 ACK、對應 DLQ 不增加；補貨後重送原拒絕事件仍不扣庫存 |
 | 技術失敗 | handler 拋錯進對應 DLQ，未完成業務交易不留下成功標記 |
 | 處理後未 ACK 中斷 | 已提交的業務在重投遞時不再執行；需實際測試，不能僅以 sample 中斷測試替代 |
 | 通知暫停與恢復 | 其他服務處理同一事件，通知 Queue 保留；恢復後記錄訂單建立通知 |
+| runtime 遷移 | 種子資料不因執行被改寫；首次初始化與重啟續接正確，庫存／結果／去重保持一致，重置方式可重現 |
+| 操作頁輸入與回傳 | E 依 C／E 最終約定驗證單價輸入、錯誤提示及發布狀態；不得把發布成功顯示為付款成功 |
 
 測試證據記錄提交、event_id、原始狀態、實際結果。依教師要求，說明事件契約本身仍是一種依賴；EDA 降低直接呼叫及時間耦合，不等於完全無依賴。
 
-## 10. 需要 C 確認的清單
+## 10. 決議與待確認清單
 
-以下預設均為「待確認」，PR 開立或合併不代表內容已由 C 同意。由 C 在 PR 留言逐項回覆，B 整理進本節；涉及 E／D 的項目一併確認。
+本次由 B 發布 v1 事件格式基準，供 C 開始第二階段；不把 PR 開立、提交或合併視為其他組員已審查或實作已完成。
 
-| 編號 | 確認事項 | 需參與者 | 目前狀態 |
+| 編號 | 確認事項 | 需參與者 | 2026-11-29 狀態 |
 |---|---|---|---|
-| C1 | 沿用 v1 欄位、ID／時間／金額格式、驗證成功 None／失敗 ValueError，以及第 4 節細則 | C、B；D／E 知悉 | 待確認 |
-| C2 | create_order 的輸入型態、回傳 dict、publish_status 三種狀態及輸入錯誤處理 | C、E、B | 待確認 |
-| C3 | 單價來源、products.json 結構、P001 初始庫存與未知商品處置 | C、E | 待確認 |
-| C4 | 待發布事件保存、發布結果不明的處理與原 event_id 重送方式 | C、B、E | 待確認 |
-| C5 | Inventory 持久化、去重交易、重啟續接、庫存不足 ACK 與測試重置方式 | C、B；D／E 對齊 | 待確認 |
-| C6 | 各自模組入口、執行方式、共用紀錄欄位與一筆完整整合案例 | C、D、E；B 配合 | 待確認 |
+| C1 | 第 2～4 節：必要欄位／型態、嚴格整數 1、兩位小數金額字串、correlation_id=order_id、時間／ID／固定字串驗證、額外欄位與驗證回傳 | B 定稿；C 實作，D／E 核對與驗收 | 本次 B 已定稿；C 第二階段實作與共同驗收待完成 |
+| C2 | create_order 輸入型態、單價正規化／超位拒絕、回傳 dict、狀態名稱／例外分類及錯誤欄位 | C、E、B | 待確認；現有 confirmed／failed／unknown 與原提案不同，未擅自替換 |
+| C3 | 商品資料結構、P001 種子庫存與單價來源、未知商品處置 | C、E | 待正式確認／補文件；不因原草案建議就宣稱已共同定稿 |
+| C4 | 待發布事件保存、發布結果不明處理與原 event_id 重送 | C、B、E | 待確認；不增加未約定的自動重試 |
+| C5a | 庫存不足保存業務拒絕結果及去重後 ACK | B、C；E 驗收 | 沿用原規則；C f8d58b9 已修正，E 已記錄該版驗收；第二階段後重跑 |
+| C5b | runtime 路徑、持久化一致性、重啟續接、狀態搬移與重置方式 | C 實作、E 驗收；B 更新文件 | C 第二階段進行；具體檔名及操作方式待提供 |
+| C6 | 各模組入口、共用紀錄欄位與完整整合案例 | C、D、E；B 配合 | E 主責操作頁出單、三服務重送與最終整合驗收；新版本結果待提供 |
+| A1 | Analytics 展示與拓樸 | B、E | 暫緩，視簡報展示需求再啟用；目前維持三組 Queue |
 
-確認後在本節記錄決議、日期與對應 PR／提交；有變動同步更新 project_spec.docx、team_handoff.md 與相關實作。未確認部分可先作協作草案上傳供討論，但不要宣稱已完成正式介面驗收。
+後續若要修改已定稿的事件欄位、型態或語意，須提出具體差異與影響，由 B／C／D／E 協調後再修改契約與程式，不能因某支程式不同就反向放寬契約。不相容變動須討論版本策略，本次未升版。
+
+更新文件後，B 在 PR #3 留言附新的提交 SHA，明確列出 C1 已定稿、C2／C3／C4／C5b／C6 仍待確認或驗收，以及 Analytics 暫緩。C／E 回覆對應提交與差異後，再補齊本節與相關文件。原分工與正式檔名不變。
 
 ## 11. 來源與維護
 
@@ -282,4 +337,5 @@ C 需明確定義：
 - [RabbitMQ ACK 與 Publisher Confirm](https://www.rabbitmq.com/docs/confirms)。
 - [RabbitMQ Dead Letter Exchanges](https://www.rabbitmq.com/docs/dlx)。
 
-來源說明機制；本專案確切行為以第 1 節提交的程式及共同決議為準。保留實作限制與待確認狀態，不以文件描述替代可執行程式。
+來源說明機制。第 2～4 節是本次事件格式的實作基準；第 1 節提交用來描述已核對的程式現況，若程式與基準不同，應列為待修正或待協調，不能自動覆蓋契約。保留實作限制與待確認狀態，不以文件描述替代可執行程式。
+
