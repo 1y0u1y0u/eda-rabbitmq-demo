@@ -1,9 +1,11 @@
 name: Member E RabbitMQ acceptance
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ['feature/integration-e']
-    paths: ['.github/workflows/member-e-rabbitmq.yml']
+    branches: [main]
 
 permissions:
   contents: read
@@ -24,13 +26,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Integrate C and D in the runner workspace
-        run: |
-          c=80d886c01794170bad891a4cfa78132d9311db61
-          d=49e428285e30637d3dd9a61f702e38b651f9f0b1
-          git fetch --no-tags --depth=1 origin "$c" "$d"
-          git archive "$c" common/event_schema.py data/products.json services/inventory_service.py services/order_service.py tests/test_inventory_service.py | tar -x
-          git archive "$d" services/payment_service.py services/notification_service.py | tar -x
       - name: Install dependencies and initialize RabbitMQ
         run: |
           python -m pip install -r requirements.txt 'Flask>=3.1,<4'
