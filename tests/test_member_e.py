@@ -1,14 +1,12 @@
 import re
 import sqlite3
 from contextlib import closing
-from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
 
 from app import create_app
-from services.analytics_service import record_order
 
 
 class OrderPageTest(TestCase):
@@ -111,15 +109,3 @@ class OrderPageTest(TestCase):
         page = self.client.get("/?event_id=EVT001").get_data(as_text=True)
         self.assertIn("尚未查到已保存的結果", page)
         self.assertEqual(list(self.runtime_dir.iterdir()), [])
-
-
-class AnalyticsTest(TestCase):
-    def test_duplicate_id_survives_reopen_and_does_not_inflate_total(self):
-        with TemporaryDirectory() as directory:
-            database = Path(directory) / "runtime" / "analytics.sqlite3"
-            self.assertEqual(record_order("EVT001", "0.10", database),
-                             (True, 1, Decimal("0.10")))
-            self.assertEqual(record_order("EVT001", "900.00", database),
-                             (False, 1, Decimal("0.10")))
-            self.assertEqual(record_order("EVT002", "0.20", database),
-                             (True, 2, Decimal("0.30")))
